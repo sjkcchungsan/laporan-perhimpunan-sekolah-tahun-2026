@@ -1,228 +1,572 @@
 <!DOCTYPE html>
-<html lang="ms">
+<html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sistem Laporan SJKC Chung San</title>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PRU (Programme Remember & Understand) - 实巴荷中山学校</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入自动拼音库 -->
+    <script src="https://unpkg.com/pinyin-pro"></script>
     <style>
-        /* Gaya umum untuk skrin */
-        body { font-family: Arial, sans-serif; background-color: #f0f2f5; margin: 0; padding: 10px; }
-        .container { display: flex; flex-direction: column; gap: 20px; }
+        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Playfair+Display:ital,wght@0,700;1,700&family=ZCOOL+KuaiLe&display=swap');
         
-        @media (min-width: 992px) {
-            .container { flex-direction: row; align-items: flex-start; }
-            .form-area { width: 35%; position: sticky; top: 10px; max-height: 95vh; overflow-y: auto; }
-            .preview-area { width: 65%; }
+        :root { 
+            --tv-safe-gap: 5vw; 
+            --safe-bottom: 120px;
         }
 
-        .form-area { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
-        label { font-weight: bold; display: block; margin-top: 15px; font-size: 0.9rem; }
-        input, textarea, select { width: 100%; padding: 12px; margin-top: 5px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-size: 1rem; }
-        ::placeholder { color: #a9a9a9; }
-
-        .btn-group { display: flex; gap: 10px; margin-top: 10px; }
-        .btn-blue { background-color: #3498db; color: white; border: none; padding: 10px; border-radius: 6px; cursor: pointer; flex: 1; font-weight: bold; }
-        .btn-green { background-color: #27ae60; color: white; border: none; padding: 15px; width: 100%; border-radius: 8px; cursor: pointer; font-size: 1.1rem; font-weight: bold; margin-top: 25px; }
-
-        /* KAWASAN PREVIEW (Hanya untuk paparan di skrin) */
-        .preview-area { background: #555; padding: 10px; overflow-x: auto; display: flex; justify-content: center; }
-
-        /* KAWASAN LAPORAN (SAIZ TETAP A4 - PENTING UNTUK TELEFON) */
-        #pdf-content { 
-            background: white; 
-            width: 210mm; 
-            min-height: 297mm; 
-            padding: 10mm 15mm; 
-            box-sizing: border-box; 
-            margin: 0;
-            flex-shrink: 0; /* Elakkan ia mengecil di telefon */
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            overflow: hidden; margin: 0; height: 100vh; width: 100vw;
+            background-color: #000; user-select: none;
+            color: white;
         }
 
-        /* Kandungan PDF */
-        .logo-box { text-align: center; margin: 0 0 5px 0; }
-        .logo-box img { max-width: 100px; height: auto; }
-        h2 { text-align: center; text-decoration: underline; font-size: 18px; margin: 0 0 15px 0; text-transform: uppercase; }
-        
-        table { width: 100%; border-collapse: collapse; table-layout: fixed; border: 1px solid black; }
-        th, td { border: 1px solid black; padding: 8px; font-size: 13px; word-wrap: break-word; vertical-align: top; }
-        th { background-color: #f2f2f2; width: 35%; text-align: left; }
+        .app-maximizer {
+            width: 100vw; height: 100vh; position: fixed; inset: 0;
+            overflow: hidden; display: flex; flex-direction: column; z-index: 10;
+        }
 
-        .photo-page { page-break-before: always; text-align: center; padding-top: 10mm; }
-        .photo-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 15px; margin-top: 15px; }
-        .img-wrapper { width: 45%; border: 1px solid #000; padding: 5px; background: #fff; box-sizing: border-box; }
-        .img-wrapper img { width: 100%; height: 200px; object-fit: contain; display: block; }
+        /* 科目渐变背景 */
+        .bg-home { background: linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%); }
+        .bg-bm { background: linear-gradient(135deg, #f6d365 0%, #fda085 100%); }
+        .bg-bc { background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%); }
+        .bg-bi { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
+        .bg-mt { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .bg-sc { background: linear-gradient(135deg, #84fab0 0%, #8fd3f4 100%); }
+        .bg-sj { background: linear-gradient(135deg, #e6b980 0%, #eacda3 100%); }
+
+        .card-pop { transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); cursor: pointer; position: relative; }
+        .card-pop:hover { transform: scale(1.03); }
+
+        .hidden-panel { display: none !important; }
+        .float-anim { animation: float 4s ease-in-out infinite; }
+        @keyframes float { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-12px); } }
+
+        /* 文本层次样式 - 强化对比度与阴影 */
+        .pinyin-text { 
+            color: #ffffff; 
+            font-weight: 700; 
+            text-shadow: 2px 2px 8px rgba(0,0,0,0.6), -1px -1px 0 rgba(0,0,0,0.2);
+            letter-spacing: 0.1em;
+            filter: drop-shadow(0 4px 4px rgba(0,0,0,0.2));
+        } 
+        .hanzi-text { 
+            color: #ffffff; 
+            font-weight: 900; 
+            text-shadow: 0 10px 40px rgba(0,0,0,0.3);
+        } 
+        .meaning-text { 
+            color: #fff176; /* 亮柠檬黄 */
+            font-style: italic; 
+            font-weight: 700;
+            text-shadow: 2px 2px 6px rgba(0,0,0,0.5);
+        } 
+
+        .giant-text { font-size: min(12vw, 18vh); line-height: 1.1; }
+
+        /* 安全区 (Safe Zone) */
+        .safe-area-wrapper {
+            padding-left: var(--tv-safe-gap);
+            padding-right: var(--tv-safe-gap);
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            box-sizing: border-box;
+        }
+
+        .control-btn {
+            background: rgba(255, 255, 255, 0.98); backdrop-filter: blur(10px);
+            padding: 1.2vh 2vw; border-radius: 2rem; font-weight: 900; font-size: 1.8vh;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.15); border: 3px solid white;
+            z-index: 9999 !important; position: relative; cursor: pointer; color: #333;
+        }
+
+        .action-btn {
+            padding: 1.2vh 2.5vw; border-radius: 2rem; font-weight: 900; font-size: 2vh;
+            border: 4px solid white; box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+            transition: all 0.2s; cursor: pointer;
+        }
+        .action-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+        .tv-corner { position: absolute; z-index: 9000; }
+        .top-l { top: 3vh; left: 3vw; }
+        .top-r { top: 3vh; right: 3vw; }
+        .bottom-l { bottom: 3vh; left: 3vw; }
+        .bottom-r { bottom: 3vh; right: 3vw; }
+        .top-center { top: 3vh; left: 50%; transform: translateX(-50%); }
+
+        /* PDF 样式 */
+        .print-page { background: white; padding: 1cm; color: black; font-family: "Times New Roman", serif; min-height: 29.7cm; }
+        .print-header { text-align: center; border-bottom: 2pt solid black; margin-bottom: 10px; padding-bottom: 5px; }
+        .print-meta { display: flex; justify-content: space-between; margin-bottom: 10px; font-weight: bold; font-size: 12pt; }
+        .print-table { width: 100%; border-collapse: collapse; }
+        .print-table th, .print-table td { border: 1pt solid #000; padding: 10px; text-align: left; vertical-align: middle; }
+        .print-pinyin { font-size: 11pt; color: #333; display: block; margin-bottom: 2px; }
+        .print-hanzi { font-size: 15pt; font-weight: bold; }
+        .print-meaning { font-size: 12pt; font-style: italic; color: #555; }
+
+        @media print {
+            body { background: white; padding: 0; }
+            .no-print { display: none !important; }
+            #print-section { display: block !important; }
+            .print-page { page-break-after: always; height: auto; margin: 0; border: none; padding: 1cm; width: 100%; }
+        }
     </style>
 </head>
-<body>
+<body class="bg-home">
 
-<div class="container">
-    <div class="form-area">
-        <h3 style="margin:0; color:#2c3e50;">Input Laporan</h3>
-        <label>Tarikh</label><input type="date" id="tarikh">
-        <label>Hari</label><input type="text" id="hari" placeholder="Auto-isi selepas pilih tarikh">
-        <label>Masa Mula</label><input type="text" id="masa" placeholder="0940">
-
-        <label>Senarai Staf (Multi-select)</label>
-        <select id="staf" multiple size="8"></select>
-        <div class="btn-group">
-            <button type="button" class="btn-blue" onclick="selectAllStaf()">Pilih Semua</button>
-            <button type="button" class="btn-blue" style="background-color:#95a5a6" onclick="clearStaf()">Reset</button>
+    <div class="app-maximizer">
+        <!-- 封面 -->
+        <div id="landing-page" class="h-full w-full flex flex-col items-center justify-center text-center p-10 fade-in">
+            <div class="bg-white/40 backdrop-blur-2xl p-16 rounded-[4rem] shadow-2xl border-4 border-white/50 max-w-6xl w-full flex flex-row items-center gap-16">
+                <img src="LOGO SEKOLAH.png" alt="校徽" class="h-[40vh] w-auto drop-shadow-2xl float-anim" onerror="this.src='https://via.placeholder.com/400x400?text=LOGO'">
+                <div class="text-left flex-1">
+                    <h2 class="text-5xl font-bold text-blue-900 mb-6">实巴荷中山学校</h2>
+                    <h1 class="text-4xl font-serif text-gray-800 font-bold mb-3">Remember & Understand</h1>
+                    <h1 class="text-9xl font-black text-blue-950 tracking-tighter mb-10">(PRU)</h1>
+                    <button onclick="enterSystem()" class="bg-blue-600 text-white px-16 py-6 rounded-full text-4xl font-black shadow-2xl hover:scale-105 transition">MASUK / 进入</button>
+                </div>
+            </div>
         </div>
 
-        <label>Tema Sivik</label>
-        <select id="tema">
-            <option value="">-- Sila Pilih Tema --</option>
-            <option value="Kasih Sayang">Kasih Sayang</option>
-            <option value="Hormat-menghormati">Hormat-menghormati</option>
-            <option value="Bertanggungjawab">Bertanggungjawab</option>
-            <option value="Kegembiraan">Kegembiraan</option>
-        </select>
+        <!-- 主菜单 -->
+        <div id="subject-menu" class="hidden-panel h-full w-full p-12 fade-in flex flex-col relative">
+            <div class="flex justify-between items-center mb-6 relative z-[100] px-8">
+                <h3 class="text-xl font-black text-gray-700 uppercase tracking-widest">Pilih Subjek / 选择科目</h3>
+                <button onclick="backToLanding()" class="control-btn" id="btn-home-home">🏠</button>
+            </div>
 
-        <label>Nama Pengacara</label><input type="text" id="pengacara" placeholder="Nama Murid / Guru">
-        <label>Ucapan Guru Besar</label><textarea id="gb" placeholder="..."></textarea>
-        <label>Ucapan GPK Pentadbiran</label><textarea id="gpk_admin" placeholder="..."></textarea>
-        <label>Ucapan GPK HEM</label><textarea id="gpk_hem" placeholder="..."></textarea>
-        <label>Ucapan GPK Kokurikulum</label><textarea id="gpk_koku" placeholder="..."></textarea>
-        <label>Ucapan Staf Lain</label><textarea id="staf_lain" placeholder="..."></textarea>
-        
-        <label>Disediakan Oleh</label>
-        <select id="disediakan">
-            <option value="">-- Pilih Nama --</option>
-        </select>
+            <div id="subject-grid" class="grid grid-cols-3 gap-6 max-w-[85%] mx-auto flex-1 items-center pb-20 relative z-20">
+                <div onclick="selectSubject('BM')" class="card-pop bg-orange-400 p-8 rounded-[2.5rem] text-white text-center shadow-xl border-4 border-white/30 h-full flex flex-col justify-center">
+                    <div class="text-7xl mb-4">🌳</div><div class="text-3xl font-black">国语</div><div class="text-sm opacity-80 uppercase">Bahasa Melayu</div>
+                </div>
+                <div onclick="selectSubject('BC')" class="card-pop bg-red-500 p-8 rounded-[2.5rem] text-white text-center shadow-xl border-4 border-white/30 h-full flex flex-col justify-center">
+                    <div class="text-7xl mb-4">🏮</div><div class="text-3xl font-black">华语</div><div class="text-sm opacity-80 uppercase">Bahasa Cina</div>
+                </div>
+                <div onclick="selectSubject('BI')" class="card-pop bg-blue-500 p-8 rounded-[2.5rem] text-white text-center shadow-xl border-4 border-white/30 h-full flex flex-col justify-center">
+                    <div class="text-7xl mb-4">🚀</div><div class="text-3xl font-black">英语</div><div class="text-sm opacity-80 uppercase">English</div>
+                </div>
+                <div onclick="selectSubject('MT')" class="card-pop bg-purple-600 p-8 rounded-[2.5rem] text-white text-center shadow-xl border-4 border-white/30 h-full flex flex-col justify-center">
+                    <div class="text-7xl mb-4">🧪</div><div class="text-3xl font-black">数学</div><div class="text-sm opacity-80 uppercase">Matematik</div>
+                </div>
+                <div onclick="selectSubject('SC')" class="card-pop bg-green-500 p-8 rounded-[2.5rem] text-white text-center shadow-xl border-4 border-white/30 h-full flex flex-col justify-center">
+                    <div class="text-7xl mb-4">🔬</div><div class="text-3xl font-black">科学</div><div class="text-sm opacity-80 uppercase">Sains</div>
+                </div>
+                <div onclick="selectSubject('SJ')" class="card-pop bg-yellow-700 p-8 rounded-[2.5rem] text-white text-center shadow-xl border-4 border-white/30 h-full flex flex-col justify-center">
+                    <div class="text-7xl mb-4">🏛️</div><div class="text-3xl font-black">历史</div><div class="text-sm opacity-80 uppercase">Sejarah</div>
+                </div>
+            </div>
 
-        <label>Muat Naik Gambar</label><input type="file" id="inputPhotos" accept="image/*" multiple>
+            <!-- 单元选择 -->
+            <div id="folder-selection" class="hidden-panel max-w-6xl mx-auto bg-white/60 backdrop-blur-3xl p-8 rounded-[3.5rem] shadow-2xl border-4 border-white/70 flex-1 flex flex-col overflow-hidden relative">
+                <div class="flex items-center justify-between mb-8 relative z-[200]">
+                    <div class="flex items-center gap-6">
+                        <button onclick="showSubjectMenu()" class="control-btn text-xl" id="btn-back-subject">⬅️</button>
+                        <h2 id="folder-view-title" class="text-3xl font-black text-gray-800">Sila Pilih Unit</h2>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <button id="btn-quiz" onclick="startWithMode('quiz')" disabled class="action-btn bg-blue-600 text-white">🎮 Jawab Soalan</button>
+                        <button id="btn-study" onclick="startWithMode('study')" disabled class="action-btn bg-amber-500 text-white">📖 Nota Pembelajaran</button>
+                        <button id="btn-print" onclick="openPrintPreview()" disabled class="action-btn bg-white text-gray-800 border-gray-200">🖨️ PDF</button>
+                    </div>
+                </div>
+                <div id="folder-grid" class="grid grid-cols-4 gap-4 overflow-y-auto pr-2 pb-10 relative z-10"></div>
+            </div>
 
-        <button id="btnJana" class="btn-green" onclick="generatePDF()">MUAT TURUN PDF</button>
-    </div>
+            <div id="manager-btn-container" class="absolute bottom-6 left-0 w-full flex justify-center no-print">
+                <button onclick="toggleManager()" class="bg-gray-900 text-white px-8 py-3 rounded-full shadow-2xl font-bold">⚙️ 管理中心</button>
+            </div>
+        </div>
 
-    <div class="preview-area">
-        <div id="pdf-content">
-            <div class="logo-box"><img src="logo.png" alt="Logo"></div>
-            <h2>LAPORAN PERHIMPUNAN MINGGUAN</h2>
-            <table>
-                <tr><th>Tarikh</th><td id="pvTarikh"></td></tr>
-                <tr><th>Hari</th><td id="pvHari"></td></tr>
-                <tr><th>Masa Mula</th><td id="pvMasa"></td></tr>
-                <tr><th>Kehadiran Guru/Staf</th><td id="pvStaf"></td></tr>
-                <tr><th>Tema Sivik</th><td id="pvTema"></td></tr>
-                <tr><th>Nama Pengacara</th><td id="pvPengacara"></td></tr>
-                <tr><th>Ucapan Guru Besar</th><td id="pvGB"></td></tr>
-                <tr><th>Ucapan GPK Pentadbiran</th><td id="pvGPKAdmin"></td></tr>
-                <tr><th>Ucapan GPK HEM</th><td id="pvGPKHEM"></td></tr>
-                <tr><th>Ucapan GPK Kokurikulum</th><td id="pvGPKKoku"></td></tr>
-                <tr><th>Ucapan Staf Lain</th><td id="pvStafLain"></td></tr>
-                <tr><th>Disediakan Oleh</th><td id="pvDisediakan"></td></tr>
-                <tr><th>Disahkan Oleh</th><td><strong>Ling Lee Ann</strong><br>Guru Besar SJK(C) Chung San</td></tr>
-            </table>
-            <div id="photo-area" class="photo-page">
-                <h3 style="text-decoration: underline; font-size: 16px;">LAMPIRAN GAMBAR</h3>
-                <div id="pvPhotos" class="photo-grid"></div>
+        <!-- 游戏/温习 舞台 -->
+        <div id="game-container" class="hidden-panel fixed inset-0 z-[2000] flex flex-col bg-home overflow-hidden">
+            <div class="tv-corner top-l"><button onclick="exitGameAndStopAudio()" class="control-btn" id="btn-game-back">⬅ KEMBALI</button></div>
+            <div class="tv-corner top-center pointer-events-none"><div id="game-title" class="text-2xl font-black text-white drop-shadow-lg uppercase">PRU</div></div>
+            <div class="tv-corner top-r"><div class="control-btn border-none min-w-[100px] text-center"><span id="progress-val" class="text-xl font-black">0/0</span></div></div>
+
+            <div class="safe-area-wrapper">
+                <div id="game-stage" class="w-full flex flex-col items-center justify-center"></div>
+            </div>
+
+            <div id="feedback" class="absolute bottom-[22%] left-0 w-full text-center text-[8vh] font-black drop-shadow-2xl transition-all duration-300 z-50 pointer-events-none"></div>
+
+            <div class="tv-corner bottom-l flex gap-4">
+                <div id="prev-action" class="invisible"><button id="prev-btn" class="control-btn">⬅ SEBELUMNYA</button></div>
+                <div id="speak-action" class="invisible"><button id="speak-btn" class="control-btn">🔊 SEBUT</button></div>
+            </div>
+            <div class="tv-corner bottom-r">
+                <div id="next-action" class="invisible"><button id="next-btn" class="control-btn bg-blue-600 text-white border-none shadow-xl">SETERUSNYA ➔</button></div>
             </div>
         </div>
     </div>
-</div>
 
-<script>
-    const stafList = ["Ling Lee Ann","Kong Zhe Fong","Fong Cui Fung","Cynthia Ting Xing Rou","Florence Wong Zhi Yu","Goh Su Ching","Lau Yun Hee","Roland Ting Hock Sing","Sharmaine Daphne Anak Slyvester Bakar","Stephen Hii Yii Nan","Tu Hiong Hiong","Unice Wong Wen Wen","Zafrullah Bin Mohd Sabri","Wong Chui Ling","Claudia Mo Ong Yi","Evy Law Jia Jia","Yuki Ng Jiajing","Wee Chun Yang","Efira Nazation Anak Kennedy","Faizah Binti Othman","Mariani Binti Haili","Stacy Wan"];
-    
-    const selectStaf = document.getElementById('staf');
-    const selectDisediakan = document.getElementById('disediakan');
-    const inputTarikh = document.getElementById('tarikh');
-    const inputHari = document.getElementById('hari');
+    <!-- 管理中心 -->
+    <div id="manager-modal" class="hidden-panel fixed inset-0 z-[5000] bg-black/95 backdrop-blur-xl flex items-center justify-center p-10">
+        <div class="bg-white rounded-[3rem] w-full max-w-6xl max-h-[90vh] overflow-hidden flex flex-col shadow-2xl">
+            <div class="p-8 border-b flex justify-between bg-gray-50 text-gray-800">
+                <h2 class="text-3xl font-black">⚙️ 内容管理中心</h2>
+                <button onclick="toggleManager()" class="text-6xl text-gray-300 hover:text-gray-900 transition">&times;</button>
+            </div>
+            <div id="category-tabs" class="px-10 py-4 flex gap-2 bg-white border-b"></div>
+            <div class="flex-1 p-10 flex gap-8 overflow-hidden text-gray-800">
+                <div class="w-1/3 border-r pr-6">
+                    <div class="flex justify-between items-center mb-4"><h3 class="font-bold text-xl">单元列表</h3><button onclick="addFolder()" class="bg-blue-600 text-white px-4 py-1 rounded-xl">+ 新增</button></div>
+                    <div id="manager-folder-list" class="space-y-2"></div>
+                </div>
+                <div class="w-2/3 flex flex-col">
+                    <label class="font-bold text-xl mb-4">编辑数据 (格式: 解释/意思, 汉词)</label>
+                    <textarea id="edit-area" class="flex-1 border-4 border-gray-100 bg-gray-50 rounded-3xl p-6 font-mono text-xl outline-none focus:border-blue-400" placeholder="例如:&#10;文明,文明&#10;肺,肺"></textarea>
+                </div>
+            </div>
+            <div class="p-8 bg-gray-50 border-t flex justify-end gap-4">
+                <button onclick="saveChanges()" class="px-12 py-4 rounded-2xl bg-blue-600 text-white font-black shadow-lg">💾 保存更改</button>
+            </div>
+        </div>
+    </div>
 
-    // Isi dropdown staf dan disediakan oleh
-    stafList.sort().forEach(s => {
-        selectStaf.add(new Option(s, s));
-        selectDisediakan.add(new Option(s, s));
-    });
+    <!-- PDF 预览 -->
+    <div id="print-modal" class="hidden-panel fixed inset-0 z-[8000] bg-black/95 flex flex-col p-10">
+        <div class="flex justify-between items-center text-white mb-6">
+            <h2 class="text-4xl font-black">🖨️ PDF 预览</h2>
+            <div class="flex gap-6">
+                <button onclick="executePrint()" class="bg-blue-600 px-12 py-5 rounded-2xl font-black text-2xl shadow-xl hover:bg-blue-500">PRINT</button>
+                <button onclick="closePrintModal()" class="bg-white/20 px-12 py-5 rounded-2xl font-bold text-2xl hover:bg-white/30">CLOSE</button>
+            </div>
+        </div>
+        <div id="print-preview-content" class="flex-1 bg-white rounded-3xl overflow-y-auto shadow-inner"></div>
+    </div>
 
-    function selectAllStaf() { Array.from(selectStaf.options).forEach(o => o.selected = true); updatePreview(); }
-    function clearStaf() { Array.from(selectStaf.options).forEach(o => o.selected = false); updatePreview(); }
+    <div id="print-section" class="hidden"></div>
+    <div id="toast" class="fixed bottom-10 left-1/2 -translate-x-1/2 bg-gray-900 text-white px-10 py-4 rounded-full z-[9999] opacity-0 transition-opacity font-bold">OK</div>
 
-    // Fungsi format tarikh & auto-hari
-    inputTarikh.addEventListener('change', function() {
-        if (this.value) {
-            const tarikhObj = new Date(this.value);
-            const hariList = ["Ahad", "Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu"];
-            inputHari.value = hariList[tarikhObj.getDay()];
-        }
-        updatePreview();
-    });
-
-    function formatTarikhMelayu(dateVal) {
-        if (!dateVal) return '-';
-        const tarikhObj = new Date(dateVal);
-        const bulan = ["Januari", "Februari", "Mac", "April", "Mei", "Jun", "Julai", "Ogos", "September", "Oktober", "November", "Disember"];
-        return `${tarikhObj.getDate()} ${bulan[tarikhObj.getMonth()]} ${tarikhObj.getFullYear()}`;
-    }
-
-    function updatePreview() {
-        document.getElementById('pvTarikh').innerText = formatTarikhMelayu(inputTarikh.value);
-        document.getElementById('pvHari').innerText = inputHari.value || '-';
-        document.getElementById('pvMasa').innerText = document.getElementById('masa').value || '-';
-        document.getElementById('pvTema').innerText = document.getElementById('tema').value || '-';
-        document.getElementById('pvPengacara').innerText = document.getElementById('pengacara').value || '-';
-        document.getElementById('pvGB').innerText = document.getElementById('gb').value || '-';
-        document.getElementById('pvGPKAdmin').innerText = document.getElementById('gpk_admin').value || '-';
-        document.getElementById('pvGPKHEM').innerText = document.getElementById('gpk_hem').value || '-';
-        document.getElementById('pvGPKKoku').innerText = document.getElementById('gpk_koku').value || '-';
-        document.getElementById('pvStafLain').innerText = document.getElementById('staf_lain').value || '-';
-        document.getElementById('pvDisediakan').innerText = document.getElementById('disediakan').value || '-';
-        
-        const sel = Array.from(selectStaf.selectedOptions).map(o => o.value);
-        document.getElementById('pvStaf').innerText = sel.length ? sel.join(", ") : "-";
-    }
-
-    document.querySelectorAll('input, textarea, select').forEach(el => el.addEventListener('input', updatePreview));
-
-    document.getElementById('inputPhotos').addEventListener('change', async function(e) {
-        const container = document.getElementById('pvPhotos');
-        container.innerHTML = 'Memproses...';
-        const files = Array.from(e.target.files);
-        let html = '';
-        for (let i = 0; i < files.length; i++) {
-            const dataUrl = await new Promise(r => {
-                const fr = new FileReader();
-                fr.onload = (ev) => r(ev.target.result);
-                fr.readAsDataURL(files[i]);
-            });
-            html += `<div class="img-wrapper"><img src="${dataUrl}"><p style="font-size:11px; margin:5px 0;">Gambar ${i+1}</p></div>`;
-        }
-        container.innerHTML = html;
-    });
-
-    async function generatePDF() {
-        const btn = document.getElementById('btnJana');
-        btn.innerText = "Menjana PDF...";
-        btn.disabled = true;
-        
-        const element = document.getElementById('pdf-content');
-        const fileName = `Laporan Perhimpunan Minggu - ${document.getElementById('pvTarikh').innerText}.pdf`;
-
-        const opt = {
-            margin: 0,
-            filename: fileName,
-            image: { type: 'jpeg', quality: 0.98 },
-            html2canvas: { 
-                scale: 2, 
-                useCORS: true, 
-                width: 794, 
-                windowWidth: 794, 
-                scrollY: 0,
-                scrollX: 0
-            },
-            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    <script>
+        // 核心数据
+        var masterData = {
+            'BM': [{ name: "Unit 1", content: "se-ko-lah,sekolah\nme-ja,meja\nke-ru-si,kerusi\nbu-ku,buku" }],
+            'BC': [{ name: "生词 1", content: "苹果\n老师\n同学" }],
+            'BI': [{ name: "Vocab 1", content: "Apple,苹果\nTeacher,老师\nStudent,学生" }],
+            'MT': [{ name: "Multiply", content: "2x2,4\n5x5,25" }],
+            'SC': [{ name: "Sains 1", content: "肺,肺\n心脏,心脏\n氧气,氧气" }],
+            'SJ': [{ name: "Sejarah 1", content: "历史,历史\n文化,文化\n文明,文明\n遗产,遗产" }]
         };
 
-        try {
-            await html2pdf().set(opt).from(element).save();
-        } finally {
-            btn.innerText = "MUAT TURUN PDF";
-            btn.disabled = false;
+        var currentSub = '', currentFolderIdx = -1, currentMode = 'quiz', correctCount = 0, playedIndices = [], activeEditSub = 'BM', activeEditIdx = 0;
+        var historyStep = -1;
+
+        const uiText = {
+            'BM': { back: '⬅ KEMBALI', prev: '⬅ SEBELUMNYA', next: 'SETERUSNYA ➔', speak: '🔊 SEBUT', quiz: '🎮 Jawab Soalan', study: '📖 Nota Pembelajaran', print: '🖨️ Simpan PDF', name: 'Nama', kelas: 'Kelas', bil: 'Bil', question: 'Soalan', answer: 'Jawapan', betul: 'BETUL!', salah: 'SALAH!' },
+            'BC': { back: '⬅ 返回', prev: '⬅ 上一题', next: '下一个 ➔', speak: '🔊 朗读', quiz: '🎮 闯关模式', study: '📖 温习笔记', print: '🖨️ 保存PDF', name: '姓名', kelas: '班级', bil: '编号', question: '题目', answer: '答案词汇', betul: '正确！', salah: '错误！' },
+            'BI': { back: '⬅ BACK', prev: '⬅ PREVIOUS', next: 'NEXT ➔', speak: '🔊 SPEAK', quiz: '🎮 Quiz Mode', study: '📖 Study Mode', print: '🖨️ Save PDF', name: 'Name', kelas: 'Class', bil: 'No.', question: 'Question', answer: 'Answer', betul: 'CORRECT!', salah: 'WRONG!' },
+            'SC': { back: '⬅ 返回', prev: '⬅ 上一题', next: '下一个 ➔', speak: '🔊 朗读', quiz: '🎮 闯关模式', study: '📖 温习笔记', print: '🖨️ 保存PDF', name: '姓名', kelas: '班级', bil: '编号', question: '题目', answer: '答案词汇', betul: '正确！', salah: '错误！' },
+            'SJ': { back: '⬅ 返回', prev: '⬅ 上一题', next: '下一个 ➔', speak: '🔊 朗读', quiz: '🎮 闯关模式', study: '📖 温习笔记', print: '🖨️ 保存PDF', name: '姓名', kelas: '班级', bil: '编号', question: '题目', answer: '答案词汇', betul: '正确！', salah: '错误！' }
+        };
+
+        function autoPinyin(text) {
+            if (!text || !/[\u4e00-\u9fa5]/.test(text)) return text;
+            try { return pinyinPro.pinyin(text, { toneType: 'symbol' }); } catch (e) { return text; }
         }
-    }
-    window.onload = updatePreview;
-</script>
+
+        function getUI(key) {
+            const lang = uiText[currentSub] ? currentSub : 'BM';
+            return uiText[lang][key] || uiText['BM'][key];
+        }
+
+        function enterSystem() { 
+            document.getElementById('landing-page').classList.add('hidden-panel'); 
+            document.getElementById('subject-menu').classList.remove('hidden-panel'); 
+        }
+
+        function backToLanding() { 
+            document.getElementById('subject-menu').classList.add('hidden-panel'); 
+            document.getElementById('landing-page').classList.remove('hidden-panel'); 
+            document.body.className='bg-home'; 
+        }
+
+        function showSubjectMenu() { 
+            stopAllAudioLogic();
+            document.getElementById('game-container').classList.add('hidden-panel'); 
+            document.getElementById('subject-menu').classList.remove('hidden-panel'); 
+            document.getElementById('subject-grid').classList.remove('hidden-panel'); 
+            document.getElementById('folder-selection').classList.add('hidden-panel'); 
+            document.body.className='bg-home'; 
+        }
+
+        function exitGameAndStopAudio() {
+            stopAllAudioLogic();
+            document.getElementById('game-container').classList.add('hidden-panel');
+            document.getElementById('subject-menu').classList.remove('hidden-panel');
+            document.getElementById('folder-selection').classList.remove('hidden-panel');
+            document.getElementById('subject-grid').classList.add('hidden-panel');
+        }
+
+        function stopAllAudioLogic() { window.speechSynthesis.cancel(); }
+
+        function selectSubject(sub) {
+            currentSub = sub; currentFolderIdx = -1; updateActionButtons();
+            document.getElementById('subject-grid').classList.add('hidden-panel');
+            document.getElementById('folder-selection').classList.remove('hidden-panel');
+            document.getElementById('folder-view-title').innerText = `Unit: ${sub}`;
+            document.getElementById('btn-back-subject').innerText = getUI('back');
+            document.getElementById('btn-quiz').innerText = getUI('quiz');
+            document.getElementById('btn-study').innerText = getUI('study');
+            document.getElementById('btn-print').innerText = getUI('print');
+
+            const grid = document.getElementById('folder-grid'); grid.innerHTML = '';
+            if (!masterData[sub]) return;
+            masterData[sub].forEach((f, i) => {
+                const card = document.createElement('div');
+                card.className = "bg-white p-6 rounded-3xl shadow-lg border-4 border-gray-100 flex items-center justify-center h-28 card-pop text-xl font-black text-gray-700 text-center";
+                card.innerText = f.name;
+                card.onclick = () => {
+                    currentFolderIdx = i;
+                    document.querySelectorAll('#folder-grid > div').forEach(d => d.classList.remove('border-blue-500','bg-blue-50'));
+                    card.classList.add('border-blue-500','bg-blue-50');
+                    updateActionButtons();
+                };
+                grid.appendChild(card);
+            });
+        }
+
+        function updateActionButtons() {
+            const has = currentFolderIdx !== -1;
+            ['btn-quiz','btn-study','btn-print'].forEach(id => document.getElementById(id).disabled = !has);
+        }
+
+        function startWithMode(mode) {
+            currentMode = mode; correctCount = 0; playedIndices = []; historyStep = -1;
+            document.getElementById('subject-menu').classList.add('hidden-panel');
+            document.getElementById('game-container').classList.remove('hidden-panel');
+            document.body.className = `bg-${currentSub.toLowerCase()}`;
+            document.getElementById('btn-game-back').innerText = getUI('back');
+            document.getElementById('prev-btn').innerText = getUI('prev');
+            document.getElementById('speak-btn').innerText = getUI('speak');
+            document.getElementById('next-btn').innerText = getUI('next');
+            document.getElementById('game-title').innerText = currentSub + " - " + (mode === 'quiz' ? getUI('quiz') : getUI('study'));
+            renderLevel();
+        }
+
+        function getLangCode() {
+            const map = { 'BM': 'ms-MY', 'BC': 'zh-CN', 'BI': 'en-US', 'SC': 'zh-CN', 'SJ': 'zh-CN' };
+            return map[currentSub] || 'zh-CN';
+        }
+
+        function getSpeechText(word) {
+            if (currentSub === 'BI') return `${word.toLowerCase().split('').join(', ')}, ${word}`;
+            return word;
+        }
+
+        function getColoredSukuKata(text) {
+            if (!text.includes('-')) return `<span class="suku-0">${text.toLowerCase()}</span>`;
+            return text.split('-').map((s, i) => `<span class="suku-${i % 5}">${s.toLowerCase()}</span>`).join('');
+        }
+
+        function renderLevel(moveStep = 1) {
+            stopAllAudioLogic();
+            const stage = document.getElementById('game-stage'); stage.innerHTML = '';
+            document.getElementById('feedback').innerText = '';
+            document.getElementById('speak-action').className = 'invisible';
+            document.getElementById('next-action').className = 'visible';
+            document.getElementById('prev-action').className = 'invisible';
+
+            const folder = masterData[currentSub][currentFolderIdx];
+            const rawLines = folder.content.split('\n').filter(l => l.trim() !== '');
+            
+            historyStep += moveStep;
+            if(historyStep >= rawLines.length) { renderEnd(rawLines.length); return; }
+            if(historyStep > 0) document.getElementById('prev-action').className = 'visible';
+            document.getElementById('progress-val').innerText = `${historyStep + 1}/${rawLines.length}`;
+
+            let vocabIdx;
+            if (currentMode === 'study') { vocabIdx = historyStep; } 
+            else {
+                if (!playedIndices[historyStep]) {
+                    let av = []; for(let i=0; i<rawLines.length; i++) if(!playedIndices.includes(i)) av.push(i);
+                    vocabIdx = av.length > 0 ? av[Math.floor(Math.random() * av.length)] : 0;
+                    playedIndices[historyStep] = vocabIdx;
+                } else { vocabIdx = playedIndices[historyStep]; }
+            }
+
+            let meaning = "", hanzi = "", pinyin = "";
+            const line = rawLines[vocabIdx];
+            if (line.includes(',')) { [meaning, hanzi] = line.split(',').map(s => s.trim()); }
+            else { hanzi = line.trim(); meaning = ""; }
+            pinyin = autoPinyin(hanzi);
+
+            document.getElementById('next-btn').onclick = () => renderLevel(1);
+            document.getElementById('prev-btn').onclick = () => renderLevel(-1);
+
+            if(currentMode === 'study') renderStudy(pinyin, hanzi, meaning);
+            else renderQuiz(pinyin, hanzi, meaning, rawLines);
+        }
+
+        function renderStudy(pinyin, hanzi, meaning) {
+            const stage = document.getElementById('game-stage');
+            document.getElementById('speak-action').className = 'visible';
+            document.getElementById('speak-btn').onclick = () => { stopAllAudioLogic(); speak(hanzi, getLangCode()); };
+
+            let contentHTML = '';
+            const isChineseSub = ['BC', 'SJ', 'SC'].includes(currentSub);
+
+            if (currentSub === 'BM') {
+                contentHTML = `<div class="text-[8vh] mb-8">🔊</div><div class="sub-giant-text text-center" style="font-size:10vh;">${meaning.toLowerCase()}</div>`;
+            } else if (isChineseSub) {
+                contentHTML = `
+                    <div class="text-[7vh] mb-6">🔊</div>
+                    <div class="flex flex-col items-center text-center">
+                        <div class="pinyin-text text-5xl mb-4 font-bold uppercase tracking-widest">${pinyin}</div>
+                        <div class="hanzi-text giant-text mb-6">${hanzi}</div>
+                        ${meaning ? `<div class="meaning-text text-5xl">${meaning}</div>` : ''}
+                    </div>`;
+            } else if (currentSub === 'BI') {
+                contentHTML = `<div class="text-[8vh] mb-8">🔊</div><div class="text-center"><div class="hanzi-text giant-text mb-4 uppercase">${meaning}</div><div class="text-4xl text-white/50">${hanzi}</div></div>`;
+            } else {
+                contentHTML = `<div class="text-center"><div class="hanzi-text giant-text uppercase">${meaning}</div><div class="text-5xl text-white/50 mt-8">${hanzi}</div></div>`;
+            }
+            stage.innerHTML = `<div class="flex flex-col items-center justify-center w-full px-8">${contentHTML}</div>`;
+            setTimeout(() => speak(hanzi, getLangCode()), 300);
+        }
+
+        function renderQuiz(pinyin, hanzi, meaning, rawLines) {
+            const stage = document.getElementById('game-stage');
+            const isChineseSub = ['BC', 'SJ', 'SC'].includes(currentSub);
+
+            // 闯关模式布局优化：缩小扬声器，增加安全区
+            stage.innerHTML = `
+                <div class="flex flex-col items-center w-full max-w-5xl">
+                    <button id="quiz-sound-btn" class="bg-white/20 p-8 rounded-full hover:bg-white/40 transition mb-8 pointer-events-auto">
+                        <span style="font-size: 5vh;">🔊</span>
+                    </button>
+                    <div id="quiz-display" class="flex flex-col items-center mb-10 text-center w-full px-4">
+                        ${isChineseSub ? `
+                            <div class="pinyin-text text-5xl mb-3 font-bold uppercase">${pinyin}</div>
+                            ${meaning ? `<div class="meaning-text text-3xl opacity-90">${meaning}</div>` : ''}
+                        ` : `<div class="text-white text-6xl font-bold uppercase">${currentSub==='BI' ? meaning : pinyin}</div>`}
+                    </div>
+                    <div id="quiz-options" class="grid grid-cols-2 gap-8 w-full relative z-20 pb-16"></div>
+                </div>
+            `;
+
+            const sBtn = document.getElementById('quiz-sound-btn');
+            sBtn.onclick = () => speak(hanzi, getLangCode());
+            
+            const grid = document.getElementById('quiz-options');
+            let target = isChineseSub ? hanzi : (currentSub==='BI' ? meaning : pinyin);
+            
+            let opts = [target]; 
+            while(opts.length < 2) {
+                let rLine = rawLines[Math.floor(Math.random()*rawLines.length)];
+                let rM, rH;
+                if (rLine.includes(',')) { [rM, rH] = rLine.split(',').map(s => s.trim()); }
+                else { rH = rLine.trim(); rM = rH; }
+                let rVal = isChineseSub ? rH : (currentSub==='BI' ? rM : autoPinyin(rH));
+                if(!opts.includes(rVal)) opts.push(rVal);
+            }
+            
+            opts.sort(() => Math.random() - 0.5).forEach(o => {
+                const btn = document.createElement('button');
+                btn.className = "bg-white p-8 rounded-[3rem] text-[6vh] font-black shadow-2xl active:scale-95 transition-transform pointer-events-auto text-gray-800 border-b-8 border-gray-200";
+                btn.innerText = o.toUpperCase();
+                btn.onclick = () => checkQuiz(o === target);
+                grid.appendChild(btn);
+            });
+            setTimeout(() => sBtn.click(), 500);
+        }
+
+        function checkQuiz(correct) {
+            const fb = document.getElementById('feedback'); if(!fb) return;
+            fb.style.opacity = '1';
+            fb.innerText = correct ? getUI('betul') : getUI('salah');
+            fb.style.color = correct ? "#4ade80" : "#f87171";
+            if(correct) { correctCount++; setTimeout(() => renderLevel(1), 1200); }
+            else { setTimeout(() => { if(fb) fb.style.opacity = '0'; }, 1200); }
+        }
+
+        function renderEnd(total) {
+            const stage = document.getElementById('game-stage');
+            stage.innerHTML = `<div class="text-center text-white"><div class="text-7xl font-black mb-10 uppercase">SELESAI</div>
+                <div class="text-[12vh] leading-none mb-10">${correctCount} / ${total}</div>
+                <button onclick="exitGameAndStopAudio()" class="bg-white text-blue-900 px-20 py-6 rounded-full text-4xl font-black shadow-2xl pointer-events-auto">KEMBALI</button></div>`;
+        }
+
+        function openPrintPreview() {
+            if(currentFolderIdx === -1) return;
+            const f = masterData[currentSub][currentFolderIdx];
+            const rawLines = f.content.split('\n').filter(l => l.trim() !== '');
+            const isChineseSub = ['BC', 'SJ', 'SC'].includes(currentSub);
+            const map = rawLines.map(line => {
+                let m, h;
+                if (line.includes(',')) { [m, h] = line.split(',').map(s => s.trim()); }
+                else { h = line.trim(); m = ""; }
+                return { meaning: m, hanzi: h, pinyin: autoPinyin(h) };
+            });
+
+            let h = `
+            <div class="print-page">
+                <div class="print-header">
+                    <h1 style="margin:0; font-size:20pt;">PRU Programme - SJK(C) Chung San</h1>
+                    <h2 style="margin:5pt 0; font-size:16pt;">Subjek: ${currentSub} | Unit: ${f.name}</h2>
+                </div>
+                <div class="print-meta"><span>${getUI('name')}: ________________</span><span>${getUI('kelas')}: ________</span></div>
+                <h3 style="background:#f2f2f2; padding:8px; border-left:8px solid #000; font-size:12pt;"> 温习笔记 (Nota Pembelajaran)</h3>
+                <table class="print-table">
+                    <thead><tr style="background:#eee;"><th>编号</th><th>题目 (Pinyin/Meaning)</th><th>答案 (Hanzi)</th></tr></thead>
+                    <tbody>${map.map((it, i) => { 
+                        let qDisp = isChineseSub ? `<span class="print-pinyin">${it.pinyin}</span>${it.meaning ? `<span class="print-meaning">${it.meaning}</span>` : ''}` : it.meaning;
+                        let aDisp = isChineseSub ? `<span class="print-hanzi">${it.hanzi}</span>` : it.hanzi;
+                        return `<tr><td width="10%">${i+1}</td><td width="50%">${qDisp}</td><td>${aDisp}</td></tr>` 
+                    }).join('')}</tbody>
+                </table>
+            </div>
+            <div class="print-page">
+                <div class="print-header">
+                    <h1 style="margin:0; font-size:20pt;">PRU Programme - SJK(C) Chung San</h1>
+                    <h2 style="margin:5pt 0; font-size:16pt;">练习测试 (Latihan Kendiri)</h2>
+                </div>
+                <div class="print-meta"><span>${getUI('name')}: ________________</span><span>${getUI('kelas')}: ________</span></div>
+                <h3 style="background:#f2f2f2; padding:8px; border-left:8px solid #000; font-size:12pt;">闯关挑战 (Kuiz)</h3>
+                <table class="print-table">
+                    <thead><tr style="background:#eee;"><th>编号</th><th>题目内容</th><th>学生答案</th></tr></thead>
+                    <tbody>${map.map((it, i) => {
+                         let qDisp = isChineseSub ? `<span class="print-pinyin">${it.pinyin}</span>${it.meaning ? `<br><span class="print-meaning">${it.meaning}</span>` : ''}` : it.meaning;
+                         return `<tr><td style="height:55px;">${i+1}</td><td>${qDisp}</td><td></td></tr>`
+                    }).join('')}</tbody>
+                </table>
+            </div>`;
+            document.getElementById('print-preview-content').innerHTML = h;
+            document.getElementById('print-modal').classList.remove('hidden-panel');
+        }
+
+        function executePrint() { 
+            document.getElementById('print-section').innerHTML = document.getElementById('print-preview-content').innerHTML;
+            window.print(); 
+        }
+        function closePrintModal() { document.getElementById('print-modal').classList.add('hidden-panel'); }
+        function toggleManager() { document.getElementById('manager-modal').classList.toggle('hidden-panel'); renderManagerTabs(); renderManagerFolders(); }
+        function renderManagerTabs() {
+            const tabs = document.getElementById('category-tabs'); tabs.innerHTML = '';
+            Object.keys(masterData).forEach(s => {
+                const b = document.createElement('button'); b.className = `px-6 py-2 rounded-xl font-bold transition ${activeEditSub===s?'bg-blue-600 text-white shadow-md':'bg-white text-gray-400 border border-gray-100'}`;
+                b.innerText = s; b.onclick = () => { activeEditSub = s; activeEditIdx = 0; renderManagerTabs(); renderManagerFolders(); loadArea(); };
+                tabs.appendChild(b);
+            });
+        }
+        function renderManagerFolders() {
+            const list = document.getElementById('manager-folder-list'); list.innerHTML = '';
+            masterData[activeEditSub].forEach((f, i) => {
+                const d = document.createElement('div'); d.className = `p-4 rounded-xl cursor-pointer ${activeEditIdx===i?'bg-blue-50 text-blue-600 border-l-8 border-blue-600 font-black':'bg-gray-50 border border-transparent'}`;
+                d.innerText = f.name; d.onclick = () => { activeEditIdx = i; renderManagerFolders(); loadArea(); };
+                list.appendChild(d);
+            });
+        }
+        function loadArea() { document.getElementById('edit-area').value = masterData[activeEditSub][activeEditIdx].content; }
+        function saveChanges() { masterData[activeEditSub][activeEditIdx].content = document.getElementById('edit-area').value; showToast("OK"); }
+        function showToast(m) { const t = document.getElementById('toast'); t.innerText = m; t.style.opacity = '1'; setTimeout(()=>t.style.opacity='0', 2000); }
+        function addFolder() { const n = prompt("单元名称:"); if(n) { masterData[activeEditSub].push({name:n, content:''}); activeEditIdx = masterData[activeEditSub].length-1; renderManagerFolders(); loadArea(); } }
+        function speak(t, l, onEndCallback) { window.speechSynthesis.cancel(); const m = new SpeechSynthesisUtterance(t); m.lang = l; m.rate = 0.55; if (onEndCallback) m.onend = onEndCallback; window.speechSynthesis.speak(m); }
+    </script>
 </body>
 </html>
