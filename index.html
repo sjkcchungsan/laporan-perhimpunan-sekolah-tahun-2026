@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sistem Laporan SJKC Chung San</title>
+    <title>Catatan Perhimpunan Mingguan Sekolah</title>
     <script src="./html2pdf.bundle.min.js"></script>
     <style>
         /* Gaya umum untuk skrin */
@@ -25,10 +25,6 @@
         .btn-blue { background-color: #3498db; color: white; border: none; padding: 10px; border-radius: 6px; cursor: pointer; flex: 1; font-weight: bold; }
         .btn-green { background-color: #27ae60; color: white; border: none; padding: 15px; width: 100%; border-radius: 8px; cursor: pointer; font-size: 1.1rem; font-weight: bold; margin-top: 25px; }
         .settings-panel { display:none; margin-top:14px; padding:14px; background:#f5f8fa; border:1px solid #d9e2e8; border-radius:8px; }
-        #status { display:none; margin-top:12px; padding:12px; border-radius:6px; white-space:pre-wrap; overflow-wrap:anywhere; }
-        #status.busy { display:block; background:#eef4fb; color:#1f4e79; }
-        #status.ok { display:block; background:#e8f7ee; color:#146c36; }
-        #status.fail { display:block; background:#fdecea; color:#9b1c1c; }
         .btn-settings { margin-top:14px; width:100%; padding:10px; border:0; border-radius:6px; background:#34495e; color:white; font-weight:bold; cursor:pointer; }
 
         /* KAWASAN PREVIEW (Hanya untuk paparan di skrin) */
@@ -57,8 +53,7 @@
         .photo-page { page-break-before: always; text-align: center; padding-top: 10mm; }
         .photo-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 15px; margin-top: 15px; }
         .img-wrapper { width: 45%; border: 1px solid #000; padding: 5px; background: #fff; box-sizing: border-box; }
-        .img-frame { height: 200px; display: flex; align-items: center; justify-content: center; }
-        .img-wrapper img { max-width: 100%; max-height: 100%; display: block; }
+        .img-wrapper img { width: 100%; height: 200px; object-fit: contain; display: block; }
     </style>
 </head>
 <body>
@@ -101,9 +96,6 @@
         <label>Muat Naik Gambar</label><input type="file" id="inputPhotos" accept="image/*" multiple>
 
         <button id="btnJana" class="btn-green" onclick="generatePDF()">Muat Turun dan Muat Naik ke Google Drive</button>
-        <div id="status" role="status" aria-live="polite"></div>
-        <a id="pdfLink" class="btn-settings" style="display:none; box-sizing:border-box; text-align:center; text-decoration:none" target="_blank" rel="noopener">Muat turun PDF</a>
-        <button type="button" id="btnRetry" class="btn-settings" style="display:none" onclick="retryUpload()">Cuba muat naik semula</button>
         <button type="button" class="btn-settings" onclick="openSettings()">Tetapan</button>
         <div id="settingsPanel" class="settings-panel">
             <h3>Tetapan</h3>
@@ -114,14 +106,14 @@
             <label>Pautan folder Google Drive</label><input id="driveFolderUrl" type="url" placeholder="https://drive.google.com/drive/folders/…">
             <label>URL Google Apps Script (web app)</label><input id="uploadEndpoint" type="url" placeholder="https://script.google.com/macros/s/…/exec">
             <button type="button" class="btn-blue" onclick="saveSettings()">Simpan tetapan</button>
-            <p id="syncNote" style="font-size:.85rem">Menyemak sambungan Apps Script…</p>
+            <p style="font-size:.85rem">URL web app telah disambungkan. Selepas PDF siap, halaman akan menunggu pengesahan muat naik daripada Google Drive.</p>
         </div>
     </div>
 
     <div class="preview-area">
         <div id="pdf-content">
             <div class="logo-box"><img src="logo.png" alt="Logo"></div>
-            <h2>LAPORAN PERHIMPUNAN MINGGUAN</h2>
+            <h2>CATATAN PERHIMPUNAN MINGGUAN SEKOLAH</h2>
             <table>
                 <tr><th>Tarikh</th><td id="pvTarikh"></td></tr>
                 <tr><th>Hari</th><td id="pvHari"></td></tr>
@@ -158,87 +150,40 @@
 
     // Isi dropdown staf dan disediakan oleh
     function renderStaff() {
-      const keep = new Set(Array.from(selectStaf.selectedOptions).map(o=>o.value)), by = selectDisediakan.value;
       selectStaf.innerHTML = ''; selectDisediakan.innerHTML = '<option value="">-- Pilih Nama --</option>';
       stafList.slice().sort((a,b)=>a.localeCompare(b)).forEach(s => {
         selectStaf.add(new Option(s, s));
         selectDisediakan.add(new Option(s, s));
       });
-      Array.from(selectStaf.options).forEach(o=>o.selected=keep.has(o.value));
-      if (stafList.includes(by)) selectDisediakan.value = by;
       const manager = document.getElementById('staffManage');
       if (manager) { manager.innerHTML=''; stafList.slice().sort((a,b)=>a.localeCompare(b)).forEach(s=>manager.add(new Option(s,s))); }
       updatePreview();
     }
     renderStaff();
-    let adminPassword = '', backendReady = false, configReady = Promise.resolve();
-    async function callBackend(query, body, ms) {
-      const ctrl = new AbortController(), timer = setTimeout(()=>ctrl.abort(), ms || 20000);
-      try {
-        // text/plain mengelakkan preflight CORS; credentials 'omit' supaya akaun Google pada peranti tidak mengganggu
-        const res = await fetch(uploadEndpoint + query, { method: body ? 'POST' : 'GET', credentials:'omit', cache:'no-store', signal:ctrl.signal,
-          headers: body ? {'Content-Type':'text/plain;charset=utf-8'} : {}, body: body ? JSON.stringify(body) : undefined });
-        const data = JSON.parse(await res.text());
-        if (data.version !== 2) throw new Error('Versi Apps Script tidak sepadan.');
-        return data;
-      } finally { clearTimeout(timer); }
-    }
-    async function loadConfig() {
-      const note = document.getElementById('syncNote');
-      try {
-        const c = await callBackend('?action=config&t=' + Date.now());
-        if (!c.ok) throw new Error(c.error);
-        backendReady = true;
-        if (c.folderUrl) driveUrl = c.folderUrl;
-        if (Array.isArray(c.staff)) { stafList = c.staff; renderStaff(); }
-        document.getElementById('driveFolderUrl').value = driveUrl;
-        note.textContent = 'Disambungkan. Senarai staf dan folder Drive dikongsi dengan semua peranti.';
-      } catch (err) {
-        backendReady = false;
-        note.textContent = 'Apps Script versi lama atau tidak dapat dihubungi: tetapan disimpan pada peranti ini sahaja.';
-      }
-    }
-    async function saveShared(changes) {
-      await configReady;
-      if (!backendReady) return true; // Apps Script lama: simpan pada peranti ini, seperti sebelum ini
-      try {
-        const r = await callBackend('', Object.assign({action:'saveConfig', password:adminPassword}, changes), 45000);
-        if (!r.ok) throw new Error(r.error);
-        return true;
-      } catch (err) { alert('Tetapan TIDAK disimpan: ' + err.message); return false; }
-    }
-    async function changeStaff(next) {
-      if (!await saveShared({staff:next})) return false;
-      stafList = next; localStorage.setItem('stafList', JSON.stringify(stafList)); renderStaff(); return true;
-    }
     function openSettings() {
       if (document.getElementById('settingsPanel').style.display === 'block') { document.getElementById('settingsPanel').style.display='none'; return; }
-      const typed = prompt('Masukkan kata laluan tetapan');
-      if (typed !== 'YCC9102') { alert('Kata laluan tidak betul.'); return; }
-      adminPassword = typed;
+      if (prompt('Masukkan kata laluan tetapan') !== 'YCC9102') { alert('Kata laluan tidak betul.'); return; }
       document.getElementById('driveFolderUrl').value=driveUrl;
       document.getElementById('uploadEndpoint').value=uploadEndpoint;
       document.getElementById('settingsPanel').style.display='block';
     }
-    async function addStaff() {
+    function addStaff() {
       const input=document.getElementById('newStaffName'), name=input.value.trim();
       if (!name) return alert('Sila masukkan nama staf.');
       if (stafList.some(s=>s.toLowerCase()===name.toLowerCase())) return alert('Nama ini sudah ada.');
-      if (await changeStaff(stafList.concat(name))) input.value='';
+      stafList.push(name); localStorage.setItem('stafList',JSON.stringify(stafList)); input.value=''; renderStaff();
     }
     function removeStaff() {
       const chosen=Array.from(document.getElementById('staffManage').selectedOptions).map(o=>o.value);
       if (!chosen.length) return alert('Pilih nama untuk dibuang.');
-      changeStaff(stafList.filter(s=>!chosen.includes(s)));
+      stafList=stafList.filter(s=>!chosen.includes(s)); localStorage.setItem('stafList',JSON.stringify(stafList)); renderStaff();
     }
-    async function saveSettings() {
+    function saveSettings() {
       const url=document.getElementById('driveFolderUrl').value.trim();
       if (!/^https:\/\/drive\.google\.com\/drive\/folders\//.test(url)) return alert('Masukkan pautan folder Google Drive yang sah.');
       const endpoint=document.getElementById('uploadEndpoint').value.trim();
       if (endpoint && !/^https:\/\/script\.google\.com\/(?:a\/)?macros\/(?:[^/]+\/)?s\/.+\/exec$/.test(endpoint)) return alert('URL Apps Script mesti berakhir dengan /exec.');
-      uploadEndpoint=endpoint; localStorage.setItem('uploadEndpoint',uploadEndpoint);
-      if (!await saveShared({folderUrl:url})) return;
-      driveUrl=url; localStorage.setItem('driveFolderUrl',driveUrl); configReady = loadConfig(); await configReady; alert(backendReady ? 'Tetapan disimpan untuk semua peranti.' : 'Tetapan disimpan pada peranti ini sahaja.');
+      driveUrl=url; uploadEndpoint=endpoint; localStorage.setItem('driveFolderUrl',driveUrl); localStorage.setItem('uploadEndpoint',uploadEndpoint); alert('Tetapan disimpan pada peranti ini.');
     }
 
     function selectAllStaf() { Array.from(selectStaf.options).forEach(o => o.selected = true); updatePreview(); }
@@ -280,160 +225,87 @@
 
     document.querySelectorAll('input, textarea, select').forEach(el => el.addEventListener('input', updatePreview));
 
-    // Kecilkan gambar kamera (maks. 1600px) supaya telefon tidak kehabisan memori
-    async function readPhoto(file) {
-        const original = await new Promise((resolve, reject) => {
-            const fr = new FileReader();
-            fr.onload = () => resolve(fr.result); fr.onerror = () => reject(fr.error);
-            fr.readAsDataURL(file);
-        });
-        const img = new Image(); img.src = original;
-        await img.decode(); // gagal jika format tidak disokong (cth. HEIC)
-        const ratio = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
-        if (ratio === 1) return original;
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(img.naturalWidth * ratio); canvas.height = Math.round(img.naturalHeight * ratio);
-        const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        return canvas.toDataURL('image/jpeg', 0.92);
-    }
-
-    let photosReady = Promise.resolve();
-    document.getElementById('inputPhotos').addEventListener('change', function(e) {
+    document.getElementById('inputPhotos').addEventListener('change', async function(e) {
         const container = document.getElementById('pvPhotos');
-        const files = Array.from(e.target.files);
         container.innerHTML = 'Memproses...';
-        photosReady = (async () => {
-            let html = '';
-            for (let i = 0; i < files.length; i++) {
-                try {
-                    html += `<div class="img-wrapper"><div class="img-frame"><img src="${await readPhoto(files[i])}"></div><p style="font-size:11px; margin:5px 0;">Gambar ${i+1}</p></div>`;
-                } catch (err) {
-                    alert(`Gambar ${i+1} tidak dapat dibaca. Sila gunakan format JPG atau PNG.`);
-                }
-            }
-            container.innerHTML = html;
-        })();
+        const files = Array.from(e.target.files);
+        let html = '';
+        for (let i = 0; i < files.length; i++) {
+            const dataUrl = await new Promise(r => {
+                const fr = new FileReader();
+                fr.onload = (ev) => r(ev.target.result);
+                fr.readAsDataURL(files[i]);
+            });
+            html += `<div class="img-wrapper"><img src="${dataUrl}"><p style="font-size:11px; margin:5px 0;">Gambar ${i+1}</p></div>`;
+        }
+        container.innerHTML = html;
     });
 
-    const BUTTON_TEXT = 'Muat Turun dan Muat Naik ke Google Drive';
-    const inApp = /FBAN|FBAV|Instagram|Line\/|MicroMessenger|WhatsApp|; wv\)/i.test(navigator.userAgent);
-    let pending = null, pdfUrl = '';
-
-    function setStatus(kind, text) {
-        const box = document.getElementById('status'); box.className = kind; box.textContent = text;
-    }
-    function setBusy(busy, text) {
-        const btn = document.getElementById('btnJana'); btn.disabled = busy; btn.innerText = busy ? text : BUTTON_TEXT;
-        document.getElementById('btnRetry').disabled = busy;
-    }
-
     async function generatePDF() {
-        setBusy(true, 'Menjana PDF...');
-        setStatus('busy', 'Langkah 1/2: Menjana PDF…');
-        document.getElementById('btnRetry').style.display = 'none';
-        document.getElementById('pdfLink').style.display = 'none';
-        pending = null;
-        let pdfBlob, base64, fileName;
+        const btn = document.getElementById('btnJana');
+        btn.innerText = "Menjana PDF...";
+        btn.disabled = true;
+        
+        const element = document.getElementById('pdf-content');
+        const fileName = `Catatan Perhimpunan Mingguan Sekolah - ${document.getElementById('pvTarikh').innerText}.pdf`;
+
+        const mobileDevice = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+        const opt = {
+            margin: 0,
+            filename: fileName,
+            image: { type: 'jpeg', quality: mobileDevice ? 0.86 : 0.98 },
+            html2canvas: { 
+                scale: mobileDevice ? 1.25 : 2, 
+                useCORS: true, 
+                width: 794, 
+                windowWidth: 794, 
+                scrollY: 0,
+                scrollX: 0
+            },
+            jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+        };
+
         try {
-            await photosReady;
-            updatePreview();
-            fileName = `Laporan Perhimpunan Minggu - ${document.getElementById('pvTarikh').innerText}.pdf`;
-            const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-            const opt = {
-                margin: 0,
-                filename: fileName,
-                image: { type: 'jpeg', quality: mobile ? 0.86 : 0.98 },
-                html2canvas: { scale: mobile ? 1.25 : 2, useCORS: true, scrollY: 0, scrollX: 0 },
-                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-            };
-            pdfBlob = await html2pdf().set(opt).from(document.getElementById('pdf-content')).toPdf().output('blob');
-            base64 = await new Promise((resolve, reject) => {
+            const pdfBlob = await html2pdf().set(opt).from(element).toPdf().output('blob');
+            if (pdfBlob.size > 20 * 1024 * 1024) {
+                throw new Error('PDF melebihi 20 MB. Cuba kurangkan bilangan atau saiz gambar, kemudian jana semula.');
+            }
+            const pdfUrl = URL.createObjectURL(pdfBlob);
+            const downloadLink = document.createElement('a'); downloadLink.href=pdfUrl; downloadLink.download=fileName; downloadLink.click();
+            setTimeout(()=>URL.revokeObjectURL(pdfUrl), 30000);
+            if (uploadEndpoint) {
                 const reader = new FileReader();
-                reader.onload = () => resolve(String(reader.result).split(',')[1]); reader.onerror = () => reject(reader.error);
-                reader.readAsDataURL(pdfBlob);
-            });
-        } catch (err) {
-            setStatus('fail', `GAGAL [PDF]: PDF tidak dapat dijana, tiada apa dimuat naik.\n${err && err.message || err}`);
-            setBusy(false);
-            return;
-        }
-        if (pdfUrl) URL.revokeObjectURL(pdfUrl);
-        pdfUrl = URL.createObjectURL(pdfBlob);
-        const link = document.getElementById('pdfLink');
-        link.href = pdfUrl; link.download = fileName; link.style.display = 'block';
-
-        const requestId = (globalThis.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + '-' + Math.random().toString(36).slice(2);
-        pending = { action:'upload', requestId, fileName, folderId:getDriveFolderId(driveUrl), data:base64 };
-        // Muat naik DAHULU: pada sesetengah telefon, muat turun boleh meninggalkan halaman ini
-        await sendPending();
-        // Dalam pelayar aplikasi, biar pengguna tekan pautan sendiri supaya borang tidak hilang
-        if (!inApp) link.click();
-    }
-
-    async function retryUpload() { setBusy(true, 'Memuat naik...'); await sendPending(); }
-
-    async function sendPending() {
-        setBusy(true, 'Memuat naik...');
-        const size = (pending.data.length * 0.75 / 1048576).toFixed(1);
-        setStatus('busy', `Langkah 2/2: Memuat naik ${size} MB ke Google Drive…\nJangan tutup halaman ini.`);
-        let result = null, problem = '';
-        try {
-            if (!uploadEndpoint) throw new Error('URL Apps Script kosong dalam Tetapan.');
-            if (pending.data.length > 28000000) result = { ok:false, error:'Fail melebihi had 20 MB. Kurangkan gambar.' };
-            else {
-                await configReady;
-                result = backendReady ? await callBackend('', pending, 120000) : await uploadByForm(pending);
-            }
-        } catch (err) {
-            problem = `${err.name}: ${err.message}`;
-            // Jawapan hilang: tanya pelayan sama ada fail sebenarnya sudah disimpan
-            let reached = false;
-            for (let i = 0; backendReady && i < 4 && !result; i++) {
-                await new Promise(r => setTimeout(r, 4000));
+                const base64 = await new Promise((resolve,reject)=>{ reader.onload=()=>resolve(String(reader.result).split(',')[1]); reader.onerror=reject; reader.readAsDataURL(pdfBlob); });
                 try {
-                    const s = await callBackend('?action=status&requestId=' + encodeURIComponent(pending.requestId) + '&t=' + Date.now());
-                    reached = true;
-                    if (s.found) result = { ok:true, name:s.name };
-                } catch (e) {}
+                    const uploadResult = await uploadPdfToDrive({fileName,base64,folderId:getDriveFolderId(driveUrl)});
+                    if (uploadResult.ok) alert(`PDF berjaya dimuat naik ke Google Drive: ${uploadResult.name}`);
+                    else alert(`PDF sudah dimuat turun, tetapi muat naik gagal: ${uploadResult.error || 'Sila cuba lagi.'}`);
+                } catch (uploadError) {
+                    alert(`PDF sudah dimuat turun, tetapi muat naik gagal: ${uploadError.message}`);
+                }
+            } else {
+                window.open(driveUrl, '_blank', 'noopener');
+                alert('PDF telah dimuat turun. Untuk muat naik automatik, masukkan URL Apps Script web app dalam Tetapan.');
             }
-            if (!result && !backendReady) problem = '[TIADA JAWAPAN] Semak folder Drive dahulu sebelum mencuba semula. Jika fail tiada, semak internet dan akses web app Apps Script (mesti "Anyone").\n' + problem;
-            else if (!result) problem = (!navigator.onLine ? '[INTERNET] Peranti di luar talian.'
-                : reached ? '[HANTAR] Pelayan boleh dihubungi tetapi belum menerima atau menyimpan fail ini.'
-                : '[SAMBUNGAN] Apps Script tidak dapat dihubungi. Semak internet, akses "Anyone" dan versi deployment.') + '\n' + problem;
+        } finally {
+            btn.innerText = "Muat Turun dan Muat Naik ke Google Drive";
+            btn.disabled = false;
         }
-        setBusy(false);
-        const retry = document.getElementById('btnRetry');
-        if (result && result.ok) {
-            retry.style.display = 'none';
-            const msg = `BERJAYA: PDF disimpan di Google Drive sebagai "${result.name}".`;
-            setStatus('ok', msg); alert(msg);
-            return true;
-        }
-        const msg = 'MUAT NAIK BELUM DISAHKAN.\n' + (result ? '[DITOLAK/DRIVE] ' + result.error : problem)
-            + '\nTekan "Cuba muat naik semula" atau "Muat turun PDF".'
-            + (inApp ? '\nJika masih gagal, buka pautan ini dalam Chrome atau Safari.' : '');
-        retry.style.display = 'block';
-        setStatus('fail', msg + '\nPelayar: ' + navigator.userAgent); alert(msg);
-        return false;
     }
-    // Untuk Apps Script yang sedia ada (belum dikemas kini): borang tersembunyi + postMessage
-    function uploadByForm(data) {
-        return new Promise((resolve, reject) => {
-            const frame = document.createElement('iframe'); frame.name = 'driveUpload_' + data.requestId; frame.style.display = 'none';
-            const form = document.createElement('form'); form.method = 'POST'; form.action = uploadEndpoint; form.target = frame.name; form.style.display = 'none';
-            Object.entries({ fileName:data.fileName, mimeType:'application/pdf', data:data.data, folderId:data.folderId, requestId:data.requestId })
-                .forEach(([name, value]) => { const input = document.createElement('input'); input.type = 'hidden'; input.name = name; input.value = value; form.appendChild(input); });
-            const done = () => { window.removeEventListener('message', onMessage); clearTimeout(timer); form.remove(); frame.remove(); };
-            const onMessage = e => { if (e.data && e.data.type === 'drive-upload-result' && e.data.requestId === data.requestId) { done(); resolve(e.data); } };
-            const timer = setTimeout(() => { done(); reject(new Error('Tiada pengesahan dalam 120 saat.')); }, 120000);
-            window.addEventListener('message', onMessage);
-            document.body.append(frame, form); form.submit();
-        });
+    function uploadPdfToDrive({fileName,base64,folderId}) {
+      return new Promise((resolve,reject)=>{
+        const requestId=(globalThis.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2);
+        const frame=document.createElement('iframe'); frame.name='driveUploadFrame_'+requestId; frame.style.display='none'; document.body.appendChild(frame);
+        const form=document.createElement('form'); form.method='POST'; form.action=uploadEndpoint; form.target=frame.name; form.style.display='none';
+        [['fileName',fileName],['mimeType','application/pdf'],['data',base64],['folderId',folderId],['requestId',requestId]].forEach(([name,value])=>{const input=document.createElement('input');input.name=name;input.value=value;form.appendChild(input);});
+        const finish=(error,result)=>{window.removeEventListener('message',onMessage);clearTimeout(timeout);form.remove();frame.remove();error?reject(error):resolve(result);};
+        const onMessage=(event)=>{if(!event.data || event.data.type!=='drive-upload-result' || event.data.requestId!==requestId) return; finish(null,event.data);};
+        const timeout=setTimeout(()=>finish(new Error('Google Drive tidak mengesahkan muat naik dalam masa 60 saat. Semak sambungan internet atau cuba buka pautan dalam Chrome/Safari.'),null),60000);
+        window.addEventListener('message',onMessage); document.body.appendChild(form); form.submit();
+      });
     }
     function getDriveFolderId(url) { const match=url.match(/\/folders\/([a-zA-Z0-9_-]+)/); return match ? match[1] : ''; }
-    window.onload = () => { updatePreview(); configReady = loadConfig(); };
+    window.onload = updatePreview;
 </script>
 </body>
 </html>
