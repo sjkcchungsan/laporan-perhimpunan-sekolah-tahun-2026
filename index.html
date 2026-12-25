@@ -265,7 +265,7 @@
         };
 
         try {
-            const pdfBlob = await html2pdf().set(opt).from(element).output('blob');
+            const pdfBlob = await html2pdf().set(opt).from(element).toPdf().output('blob');
             const pdfUrl = URL.createObjectURL(pdfBlob);
             const downloadLink = document.createElement('a'); downloadLink.href=pdfUrl; downloadLink.download=fileName; downloadLink.click();
             setTimeout(()=>URL.revokeObjectURL(pdfUrl), 30000);
