@@ -24,6 +24,8 @@
         .btn-group { display: flex; gap: 10px; margin-top: 10px; }
         .btn-blue { background-color: #3498db; color: white; border: none; padding: 10px; border-radius: 6px; cursor: pointer; flex: 1; font-weight: bold; }
         .btn-green { background-color: #27ae60; color: white; border: none; padding: 15px; width: 100%; border-radius: 8px; cursor: pointer; font-size: 1.1rem; font-weight: bold; margin-top: 25px; }
+        .settings-panel { display:none; margin-top:14px; padding:14px; background:#f5f8fa; border:1px solid #d9e2e8; border-radius:8px; }
+        .btn-settings { margin-top:14px; width:100%; padding:10px; border:0; border-radius:6px; background:#34495e; color:white; font-weight:bold; cursor:pointer; }
 
         /* KAWASAN PREVIEW (Hanya untuk paparan di skrin) */
         .preview-area { background: #555; padding: 10px; overflow-x: auto; display: flex; justify-content: center; }
@@ -93,7 +95,19 @@
 
         <label>Muat Naik Gambar</label><input type="file" id="inputPhotos" accept="image/*" multiple>
 
-        <button id="btnJana" class="btn-green" onclick="generatePDF()">MUAT TURUN PDF</button>
+        <button id="btnJana" class="btn-green" onclick="generatePDF()">Muat Turun dan Muat Naik ke Google Drive</button>
+        <button type="button" class="btn-settings" onclick="openSettings()">Tetapan</button>
+        <div id="settingsPanel" class="settings-panel">
+            <h3>Tetapan</h3>
+            <label>Tambah nama staf</label><input id="newStaffName" type="text" placeholder="Nama staf">
+            <button type="button" class="btn-blue" onclick="addStaff()">Tambah</button>
+            <label>Senarai staf (pilih nama untuk dibuang)</label><select id="staffManage" multiple size="6"></select>
+            <button type="button" class="btn-blue" style="background:#c0392b" onclick="removeStaff()">Buang nama dipilih</button>
+            <label>Pautan folder Google Drive</label><input id="driveFolderUrl" type="url" placeholder="https://drive.google.com/drive/folders/…">
+            <label>URL Google Apps Script (web app)</label><input id="uploadEndpoint" type="url" placeholder="https://script.google.com/macros/s/…/exec">
+            <button type="button" class="btn-blue" onclick="saveSettings()">Simpan tetapan</button>
+            <p style="font-size:.85rem">URL ini diperlukan untuk muat naik automatik. Pasang skrip yang disertakan dalam pakej dan tampal URL web app di sini.</p>
+        </div>
     </div>
 
     <div class="preview-area">
@@ -124,7 +138,10 @@
 </div>
 
 <script>
-    const stafList = ["Ling Lee Ann","Kong Zhe Fong","Fong Cui Fung","Cynthia Ting Xing Rou","Florence Wong Zhi Yu","Goh Su Ching","Lau Yun Hee","Roland Ting Hock Sing","Sharmaine Daphne Anak Slyvester Bakar","Stephen Hii Yii Nan","Tu Hiong Hiong","Unice Wong Wen Wen","Zafrullah Bin Mohd Sabri","Wong Chui Ling","Claudia Mo Ong Yi","Evy Law Jia Jia","Yuki Ng Jiajing","Wee Chun Yang","Efira Nazation Anak Kennedy","Faizah Binti Othman","Mariani Binti Haili","Stacy Wan"];
+    const defaultStaff = ["Ling Lee Ann","Kong Zhe Fong","Fong Cui Fung","Cynthia Ting Xing Rou","Florence Wong Zhi Yu","Goh Su Ching","Lau Yun Hee","Roland Ting Hock Sing","Sharmaine Daphne Anak Slyvester Bakar","Stephen Hii Yii Nan","Tu Hiong Hiong","Unice Wong Wen Wen","Zafrullah Bin Mohd Sabri","Wong Chui Ling","Claudia Mo Ong Yi","Evy Law Jia Jia","Yuki Ng Jiajing","Wee Chun Yang","Efira Nazation Anak Kennedy","Faizah Binti Othman","Mariani Binti Haili","Stacy Wan"];
+    let stafList = JSON.parse(localStorage.getItem('stafList') || 'null') || defaultStaff.slice();
+    let driveUrl = localStorage.getItem('driveFolderUrl') || 'https://drive.google.com/drive/folders/1XVerLqXz-_ZThYx_HrbWJ3bedVL7tt0s?usp=sharing';
+    let uploadEndpoint = localStorage.getItem('uploadEndpoint') || 'https://script.google.com/macros/s/AKfycbz3Oa-VAEL1Nxmwuz2NYtU_QKIwCCljdC2MYfCywygsbghdg3ghGpcnh7HGeCUj2SNKEw/exec';
     
     const selectStaf = document.getElementById('staf');
     const selectDisediakan = document.getElementById('disediakan');
@@ -132,10 +149,42 @@
     const inputHari = document.getElementById('hari');
 
     // Isi dropdown staf dan disediakan oleh
-    stafList.sort().forEach(s => {
+    function renderStaff() {
+      selectStaf.innerHTML = ''; selectDisediakan.innerHTML = '<option value="">-- Pilih Nama --</option>';
+      stafList.slice().sort((a,b)=>a.localeCompare(b)).forEach(s => {
         selectStaf.add(new Option(s, s));
         selectDisediakan.add(new Option(s, s));
-    });
+      });
+      const manager = document.getElementById('staffManage');
+      if (manager) { manager.innerHTML=''; stafList.slice().sort((a,b)=>a.localeCompare(b)).forEach(s=>manager.add(new Option(s,s))); }
+      updatePreview();
+    }
+    renderStaff();
+    function openSettings() {
+      if (document.getElementById('settingsPanel').style.display === 'block') { document.getElementById('settingsPanel').style.display='none'; return; }
+      if (prompt('Masukkan kata laluan tetapan') !== 'YCC9102') { alert('Kata laluan tidak betul.'); return; }
+      document.getElementById('driveFolderUrl').value=driveUrl;
+      document.getElementById('uploadEndpoint').value=uploadEndpoint;
+      document.getElementById('settingsPanel').style.display='block';
+    }
+    function addStaff() {
+      const input=document.getElementById('newStaffName'), name=input.value.trim();
+      if (!name) return alert('Sila masukkan nama staf.');
+      if (stafList.some(s=>s.toLowerCase()===name.toLowerCase())) return alert('Nama ini sudah ada.');
+      stafList.push(name); localStorage.setItem('stafList',JSON.stringify(stafList)); input.value=''; renderStaff();
+    }
+    function removeStaff() {
+      const chosen=Array.from(document.getElementById('staffManage').selectedOptions).map(o=>o.value);
+      if (!chosen.length) return alert('Pilih nama untuk dibuang.');
+      stafList=stafList.filter(s=>!chosen.includes(s)); localStorage.setItem('stafList',JSON.stringify(stafList)); renderStaff();
+    }
+    function saveSettings() {
+      const url=document.getElementById('driveFolderUrl').value.trim();
+      if (!/^https:\/\/drive\.google\.com\/drive\/folders\//.test(url)) return alert('Masukkan pautan folder Google Drive yang sah.');
+      const endpoint=document.getElementById('uploadEndpoint').value.trim();
+      if (endpoint && !/^https:\/\/script\.google\.com\/(?:a\/)?macros\/(?:[^/]+\/)?s\/.+\/exec$/.test(endpoint)) return alert('URL Apps Script mesti berakhir dengan /exec.');
+      driveUrl=url; uploadEndpoint=endpoint; localStorage.setItem('driveFolderUrl',driveUrl); localStorage.setItem('uploadEndpoint',uploadEndpoint); alert('Tetapan disimpan pada peranti ini.');
+    }
 
     function selectAllStaf() { Array.from(selectStaf.options).forEach(o => o.selected = true); updatePreview(); }
     function clearStaf() { Array.from(selectStaf.options).forEach(o => o.selected = false); updatePreview(); }
@@ -216,12 +265,28 @@
         };
 
         try {
-            await html2pdf().set(opt).from(element).save();
+            const pdfBlob = await html2pdf().set(opt).from(element).output('blob');
+            const pdfUrl = URL.createObjectURL(pdfBlob);
+            const downloadLink = document.createElement('a'); downloadLink.href=pdfUrl; downloadLink.download=fileName; downloadLink.click();
+            setTimeout(()=>URL.revokeObjectURL(pdfUrl), 30000);
+            if (uploadEndpoint) {
+                const reader = new FileReader();
+                const base64 = await new Promise((resolve,reject)=>{ reader.onload=()=>resolve(String(reader.result).split(',')[1]); reader.onerror=reject; reader.readAsDataURL(pdfBlob); });
+                const frame=document.createElement('iframe'); frame.name='driveUploadFrame'; frame.style.display='none'; document.body.appendChild(frame);
+                const form=document.createElement('form'); form.method='POST'; form.action=uploadEndpoint; form.target=frame.name; form.style.display='none';
+                [['fileName',fileName],['mimeType','application/pdf'],['data',base64],['folderId',getDriveFolderId(driveUrl)]].forEach(([name,value])=>{const input=document.createElement('input');input.name=name;input.value=value;form.appendChild(input);});
+                document.body.appendChild(form); form.submit(); setTimeout(()=>{form.remove();frame.remove();},60000);
+                alert('PDF telah dimuat turun dan dihantar untuk dimuat naik ke Google Drive.');
+            } else {
+                window.open(driveUrl, '_blank', 'noopener');
+                alert('PDF telah dimuat turun. Untuk muat naik automatik, masukkan URL Apps Script web app dalam Tetapan.');
+            }
         } finally {
-            btn.innerText = "MUAT TURUN PDF";
+            btn.innerText = "Muat Turun dan Muat Naik ke Google Drive";
             btn.disabled = false;
         }
     }
+    function getDriveFolderId(url) { const match=url.match(/\/folders\/([a-zA-Z0-9_-]+)/); return match ? match[1] : ''; }
     window.onload = updatePreview;
 </script>
 </body>
