@@ -290,11 +290,12 @@
     }
     function uploadPdfToDrive({fileName,base64,folderId}) {
       return new Promise((resolve,reject)=>{
-        const frame=document.createElement('iframe'); frame.name='driveUploadFrame_'+Date.now(); frame.style.display='none'; document.body.appendChild(frame);
+        const requestId=(globalThis.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+'-'+Math.random().toString(36).slice(2);
+        const frame=document.createElement('iframe'); frame.name='driveUploadFrame_'+requestId; frame.style.display='none'; document.body.appendChild(frame);
         const form=document.createElement('form'); form.method='POST'; form.action=uploadEndpoint; form.target=frame.name; form.style.display='none';
-        [['fileName',fileName],['mimeType','application/pdf'],['data',base64],['folderId',folderId]].forEach(([name,value])=>{const input=document.createElement('input');input.name=name;input.value=value;form.appendChild(input);});
+        [['fileName',fileName],['mimeType','application/pdf'],['data',base64],['folderId',folderId],['requestId',requestId]].forEach(([name,value])=>{const input=document.createElement('input');input.name=name;input.value=value;form.appendChild(input);});
         const finish=(error,result)=>{window.removeEventListener('message',onMessage);clearTimeout(timeout);form.remove();frame.remove();error?reject(error):resolve(result);};
-        const onMessage=(event)=>{if(event.source!==frame.contentWindow || !event.data || event.data.type!=='drive-upload-result') return; finish(null,event.data);};
+        const onMessage=(event)=>{if(!event.data || event.data.type!=='drive-upload-result' || event.data.requestId!==requestId) return; finish(null,event.data);};
         const timeout=setTimeout(()=>finish(new Error('Google Drive tidak mengesahkan muat naik dalam masa 60 saat. Semak sambungan internet atau cuba buka pautan dalam Chrome/Safari.'),null),60000);
         window.addEventListener('message',onMessage); document.body.appendChild(form); form.submit();
       });
