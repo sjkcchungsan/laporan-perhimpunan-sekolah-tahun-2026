@@ -106,7 +106,7 @@
             <label>Pautan folder Google Drive</label><input id="driveFolderUrl" type="url" placeholder="https://drive.google.com/drive/folders/…">
             <label>URL Google Apps Script (web app)</label><input id="uploadEndpoint" type="url" placeholder="https://script.google.com/macros/s/…/exec">
             <button type="button" class="btn-blue" onclick="saveSettings()">Simpan tetapan</button>
-            <p style="font-size:.85rem">URL ini diperlukan untuk muat naik automatik. Pasang skrip yang disertakan dalam pakej dan tampal URL web app di sini.</p>
+            <p style="font-size:.85rem">URL web app telah disambungkan. Selepas PDF siap, halaman akan menunggu pengesahan muat naik daripada Google Drive.</p>
         </div>
     </div>
 
@@ -272,11 +272,13 @@
             if (uploadEndpoint) {
                 const reader = new FileReader();
                 const base64 = await new Promise((resolve,reject)=>{ reader.onload=()=>resolve(String(reader.result).split(',')[1]); reader.onerror=reject; reader.readAsDataURL(pdfBlob); });
-                const frame=document.createElement('iframe'); frame.name='driveUploadFrame'; frame.style.display='none'; document.body.appendChild(frame);
-                const form=document.createElement('form'); form.method='POST'; form.action=uploadEndpoint; form.target=frame.name; form.style.display='none';
-                [['fileName',fileName],['mimeType','application/pdf'],['data',base64],['folderId',getDriveFolderId(driveUrl)]].forEach(([name,value])=>{const input=document.createElement('input');input.name=name;input.value=value;form.appendChild(input);});
-                document.body.appendChild(form); form.submit(); setTimeout(()=>{form.remove();frame.remove();},60000);
-                alert('PDF telah dimuat turun dan dihantar untuk dimuat naik ke Google Drive.');
+                try {
+                    const uploadResult = await uploadPdfToDrive({fileName,base64,folderId:getDriveFolderId(driveUrl)});
+                    if (uploadResult.ok) alert(`PDF berjaya dimuat naik ke Google Drive: ${uploadResult.name}`);
+                    else alert(`PDF sudah dimuat turun, tetapi muat naik gagal: ${uploadResult.error || 'Sila cuba lagi.'}`);
+                } catch (uploadError) {
+                    alert(`PDF sudah dimuat turun, tetapi muat naik gagal: ${uploadError.message}`);
+                }
             } else {
                 window.open(driveUrl, '_blank', 'noopener');
                 alert('PDF telah dimuat turun. Untuk muat naik automatik, masukkan URL Apps Script web app dalam Tetapan.');
@@ -285,6 +287,17 @@
             btn.innerText = "Muat Turun dan Muat Naik ke Google Drive";
             btn.disabled = false;
         }
+    }
+    function uploadPdfToDrive({fileName,base64,folderId}) {
+      return new Promise((resolve,reject)=>{
+        const frame=document.createElement('iframe'); frame.name='driveUploadFrame_'+Date.now(); frame.style.display='none'; document.body.appendChild(frame);
+        const form=document.createElement('form'); form.method='POST'; form.action=uploadEndpoint; form.target=frame.name; form.style.display='none';
+        [['fileName',fileName],['mimeType','application/pdf'],['data',base64],['folderId',folderId]].forEach(([name,value])=>{const input=document.createElement('input');input.name=name;input.value=value;form.appendChild(input);});
+        const finish=(error,result)=>{window.removeEventListener('message',onMessage);clearTimeout(timeout);form.remove();frame.remove();error?reject(error):resolve(result);};
+        const onMessage=(event)=>{if(event.source!==frame.contentWindow || !event.data || event.data.type!=='drive-upload-result') return; finish(null,event.data);};
+        const timeout=setTimeout(()=>finish(new Error('Google Drive tidak mengesahkan muat naik dalam masa 60 saat. Semak sambungan internet atau cuba buka pautan dalam Chrome/Safari.'),null),60000);
+        window.addEventListener('message',onMessage); document.body.appendChild(form); form.submit();
+      });
     }
     function getDriveFolderId(url) { const match=url.match(/\/folders\/([a-zA-Z0-9_-]+)/); return match ? match[1] : ''; }
     window.onload = updatePreview;
